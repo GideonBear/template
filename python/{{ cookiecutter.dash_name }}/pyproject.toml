@@ -24,7 +24,7 @@ urls.bugs = "https://github.com/{{ cookiecutter.__gh_slug }}/issues"
 urls.homepage = "https://github.com/{{ cookiecutter.__gh_slug }}"
 
 [tool.ruff]
-format.preview = true
+preview = true
 format.nested-string-quote-style = "preferred"
 lint.select = [
     "ALL",
@@ -49,7 +49,6 @@ lint.flake8-tidy-imports.ban-relative-imports = "all"  # For consistency
 lint.isort.combine-as-imports = true
 lint.isort.lines-after-imports = 2
 lint.isort.required-imports = [ "from __future__ import annotations" ]
-lint.preview = true
 
 [tool.pyproject-fmt]
 indent = 4
