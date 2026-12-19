@@ -36,7 +36,7 @@ repos:
       - id: trailing-whitespace
 
   - repo: https://github.com/GideonBear/pre-commit-hooks
-    rev: v3.0.0
+    rev: v3.0.1
     hooks:
       # General
       - id: pre-commit-ci-skip
@@ -103,7 +103,7 @@ repos:
         args: [--external-sources, -e, SC1083]
 
   - repo: https://github.com/scop/pre-commit-shfmt
-    rev: v3.14.1-1
+    rev: v3.15.0-1
     hooks:
       - id: shfmt
         args: [--write, --simplify, --indent=4]
