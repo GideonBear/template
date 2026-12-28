@@ -12,6 +12,7 @@ repos:
   - repo: https://github.com/GideonBear/pre-commit-hooks
     hooks:
       # Python
+      - id: typecheck-group
       - id: pre-commit-additional-dependencies
 
   # Python
