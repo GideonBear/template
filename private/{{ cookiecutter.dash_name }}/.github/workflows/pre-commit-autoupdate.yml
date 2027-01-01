@@ -1,0 +1,83 @@
+name: pre-commit autoupdate
+
+on:
+  schedule:
+    - cron: 0 4 * * 1
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  precommit-autoupdate:
+    name: pre-commit autoupdate
+    permissions:
+      contents: write # (read) actions/checkout, (write) git push
+      pull-requests: write # gh pr create
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          enable-cache: true
+
+      - name: Install pre-commit
+        id: precommit-env
+        run: |
+          uv tool install --python-preference only-managed --with pre-commit-uv pre-commit
+          py="$(head -n1 "$(command -v pre-commit)" | cut -c3-)"
+          echo "python=$("$py" -c 'import sys; print(f"{sys.version_info.major}.{sys.version_info.minor}")')" >> "$GITHUB_OUTPUT"
+
+      - name: Run pre-commit autoupdate
+        id: autoupdate
+        run: |
+          pre-commit autoupdate
+          if git diff --quiet; then
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - if: steps.autoupdate.outputs.changed == 'true'
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/pre-commit
+          key: pre-commit-uv-1|${{ runner.os }}|${{ steps.precommit-env.outputs.python }}|${{ hashFiles('.pre-commit-config.yaml') }}
+          restore-keys: |
+            pre-commit-uv-1|${{ runner.os }}|${{ steps.precommit-env.outputs.python }}|
+
+      - name: Apply pre-commit autofixes
+        if: steps.autoupdate.outputs.changed == 'true'
+        run: pre-commit run --show-diff-on-failure --color=always --all-files
+        continue-on-error: true
+
+      - name: Garbage-collect unused pre-commit environments
+        if: steps.autoupdate.outputs.changed == 'true'
+        run: pre-commit gc
+
+      - name: Create or update Pull Request
+        if: steps.autoupdate.outputs.changed == 'true'
+        run: |
+          branch_name="precommit-autoupdate"
+          commit_msg="chore(pre-commit): autoupdate"
+          body="Automated weekly update of pre-commit hooks."
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git switch --create "$branch_name"
+          git add .
+          git commit -m "$commit_msg" || exit 0
+          gh auth setup-git
+          git push -u origin "$branch_name" --force
+
+          if [ -z "$(gh pr list --head "$branch_name" --state open --json number --jq '.[].number')" ]; then
+            gh pr create --title "$commit_msg" --body "$body"
+          fi
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

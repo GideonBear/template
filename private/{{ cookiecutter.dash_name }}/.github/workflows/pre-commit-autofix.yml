@@ -20,35 +20,43 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          # If not specified, actions/checkout checks out in detached HEAD state,
-          #  while git-auto-commit-action needs a branch to push to
+          # Check out the PR branch instead of detached HEAD so git push works
           ref: ${{ github.head_ref }}
-          persist-credentials: true # zizmor: ignore[artipacked] # necessary for git push
+          persist-credentials: false
 
-      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+      - name: Install uv
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
-          python-version: 3.x
+          enable-cache: true
 
-      # From https://github.com/pre-commit/action/blob/main/action.yml
-
-      - run: pip install pre-commit
+      - name: Install pre-commit
+        id: precommit-env
+        run: |
+          uv tool install --python-preference only-managed --with pre-commit-uv pre-commit
+          py="$(head -n1 "$(command -v pre-commit)" | cut -c3-)"
+          echo "python=$("$py" -c 'import sys; print(f"{sys.version_info.major}.{sys.version_info.minor}")')" >> "$GITHUB_OUTPUT"
 
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.cache/pre-commit
-          key: pre-commit-3|${{ env.pythonLocation }}|${{ hashFiles('.pre-commit-config.yaml') }}
+          key: pre-commit-uv-1|${{ runner.os }}|${{ steps.precommit-env.outputs.python }}|${{ hashFiles('.pre-commit-config.yaml') }}
+          restore-keys: |
+            pre-commit-uv-1|${{ runner.os }}|${{ steps.precommit-env.outputs.python }}|
 
-      - run: pre-commit run --show-diff-on-failure --color=always --all-files
+      - id: precommit
+        run: pre-commit run --show-diff-on-failure --color=always --all-files
+
+      - name: Garbage-collect unused pre-commit environments
+        run: pre-commit gc
 
       - name: Commit and push autofixes
-        if: always()
+        if: ${{ !cancelled() && steps.precommit.outcome == 'failure' }}
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add .
           git commit -m "pre-commit autofixes" || exit 0
-          git remote set-url origin "https://x-access-token:$GH_TOKEN@github.com/$repository"
+          gh auth setup-git
           git push
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          repository: ${{ github.repository }}
