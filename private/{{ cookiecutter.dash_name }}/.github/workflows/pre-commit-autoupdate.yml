@@ -15,8 +15,7 @@ jobs:
   precommit-autoupdate:
     name: pre-commit autoupdate
     permissions:
-      contents: write # (read) actions/checkout, (write) git push
-      pull-requests: write # gh pr create
+      contents: read # actions/checkout
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -62,6 +61,16 @@ jobs:
         if: steps.autoupdate.outputs.changed == 'true'
         run: pre-commit gc
 
+      - name: Create GitHub App token
+        id: app-token
+        if: steps.autoupdate.outputs.changed == 'true'
+        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
+        with:
+          app-id: ${{ secrets.PRE_COMMIT_APP_ID }} # zizmor: ignore[secrets-outside-env] repo-level secret, no deployment environment
+          private-key: ${{ secrets.PRE_COMMIT_APP_PRIVATE_KEY }} # zizmor: ignore[secrets-outside-env] repo-level secret, no deployment environment
+          permission-contents: write
+          permission-pull-requests: write
+
       - name: Create or update Pull Request
         if: steps.autoupdate.outputs.changed == 'true'
         run: |
@@ -80,4 +89,4 @@ jobs:
             gh pr create --title "$commit_msg" --body "$body"
           fi
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
