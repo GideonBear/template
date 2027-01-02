@@ -3,4 +3,5 @@
 set -euo pipefail
 set -x
 
-gh api --method PUT /repos/{{ cookiecutter.__gh_slug }}/actions/permissions/workflow -F can_approve_pull_request_reviews=true
+rbw get PRE_COMMIT_APP_ID | gh secret set PRE_COMMIT_APP_ID -R {{ cookiecutter.__gh_slug }}
+rbw get PRE_COMMIT_APP_PRIVATE_KEY | gh secret set PRE_COMMIT_APP_PRIVATE_KEY -R {{ cookiecutter.__gh_slug }}
